@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { setSessionCookie, verifyPassword } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { extractRequestMeta, notifyDeveloperAuthEvent } from "@/lib/notifications";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
 const LoginSchema = z.object({
@@ -33,16 +34,28 @@ export async function POST(req: Request) {
     }
 
     const userId = String(row.user_id);
-    const res = NextResponse.json({
-      user: {
-        user_id: userId,
-        name: String(row.name),
-        email: String(row.email),
-        role: row.role === "admin" ? "admin" : "user",
-        preferred_language: row.preferred_language === "hi" ? "hi" : "en",
-        created_at: String(row.created_at),
-      },
+    const meta = extractRequestMeta(req);
+    const safeUser = {
+      user_id: userId,
+      name: String(row.name),
+      email: String(row.email),
+      role: row.role === "admin" ? "admin" : "user",
+      preferred_language: row.preferred_language === "hi" ? "hi" : "en",
+      created_at: String(row.created_at),
+    };
+
+    after(async () => {
+      await notifyDeveloperAuthEvent({
+        event: "login",
+        userId: safeUser.user_id,
+        name: safeUser.name,
+        email: safeUser.email,
+        role: safeUser.role,
+        ...meta,
+      });
     });
+
+    const res = NextResponse.json({ user: safeUser });
     return setSessionCookie(res, userId);
   } catch (err) {
     console.error("Login error:", err);

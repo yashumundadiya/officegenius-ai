@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { extractRequestMeta, notifyDeveloperAuthEvent } from "@/lib/notifications";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
 const RegisterSchema = z.object({
@@ -44,19 +45,28 @@ export async function POST(req: Request) {
       VALUES (?, ?, ?, ?, 'user', ?, ?, ?)
     `).run(userId, parsed.data.name.trim(), email, passwordHash, parsed.data.preferred_language ?? "en", now, now);
 
-    const res = NextResponse.json(
-      {
-        user: {
-          user_id: userId,
-          name: parsed.data.name.trim(),
-          email,
-          role: "user",
-          preferred_language: parsed.data.preferred_language ?? "en",
-          created_at: now,
-        },
-      },
-      { status: 201 }
-    );
+    const safeUser = {
+      user_id: userId,
+      name: parsed.data.name.trim(),
+      email,
+      role: "user",
+      preferred_language: parsed.data.preferred_language ?? "en",
+      created_at: now,
+    };
+    const meta = extractRequestMeta(req);
+
+    after(async () => {
+      await notifyDeveloperAuthEvent({
+        event: "register",
+        userId: safeUser.user_id,
+        name: safeUser.name,
+        email: safeUser.email,
+        role: safeUser.role,
+        ...meta,
+      });
+    });
+
+    const res = NextResponse.json({ user: safeUser }, { status: 201 });
     return setSessionCookie(res, userId);
   } catch (err) {
     console.error("Register error:", err);

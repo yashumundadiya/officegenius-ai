@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAiConfigured } from "@/lib/ai";
 import { getDb } from "@/lib/db";
+import { isEmailNotificationConfigured } from "@/lib/notifications";
 
 export async function GET() {
   try {
@@ -21,6 +22,7 @@ export async function GET() {
     return NextResponse.json({
       status: "ok",
       aiConfigured: isAiConfigured(),
+      emailNotificationsConfigured: isEmailNotificationConfigured(),
       model: process.env.GEMINI_MODEL || "gemini-helium",
       counts: {
         excel: counts.excel,
