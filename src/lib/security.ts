@@ -80,6 +80,9 @@ export function getUploadDir(): string {
   if (configured) {
     return path.isAbsolute(configured) ? configured : path.join(process.cwd(), configured);
   }
+  if (process.env.VERCEL) {
+    return "/tmp/officegenius/uploads";
+  }
   return path.join(process.cwd(), "data", "uploads");
 }
 
