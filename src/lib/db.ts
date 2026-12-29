@@ -30,6 +30,9 @@ function getDbPath(): string {
   if (configured) {
     return path.isAbsolute(configured) ? configured : path.join(process.cwd(), configured);
   }
+  if (process.env.VERCEL) {
+    return "/tmp/officegenius/officegenius.db";
+  }
   return path.join(process.cwd(), "data", "officegenius.db");
 }
 
